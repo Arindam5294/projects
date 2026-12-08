@@ -1,0 +1,1 @@
+"""KrishiTranslate package."""

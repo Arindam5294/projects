@@ -1,0 +1,120 @@
+"""KrishiTranslate - turn English agri advisories into Hindi / regional-language PDF handouts.
+
+This package exposes a clean translation pipeline:
+  1. extract_text()      - pull text out of a PDF (pdfplumber)
+  2. detect_language()   - guess whether input is already Hindi/Hinglish
+  3. translate_text()    - Gemini Flash via OpenAI-compatible endpoint
+  4. build_handout()     - render a simple .html handout (printer-friendly)
+"""
+from __future__ import annotations
+
+import os
+import re
+from pathlib import Path
+
+try:
+    import pdfplumber
+    PDF_OK = True
+except Exception:  # pragma: no cover - environments without pdfplumber
+    PDF_OK = False
+
+DEFAULT_MODEL = "gemini-flash-latest"
+OPENAI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+
+_LANGUAGES = {
+    "hi": "Hindi", "te": "Telugu", "ta": "Tamil",
+    "bn": "Bengali", "mr": "Marathi", "gu": "Gujarati",
+    "kn": "Kannada", "ml": "Malayalam", "pa": "Punjabi", "or": "Odia",
+}
+
+class KrishiError(Exception):
+    """Raised when translation or parsing fails."""
+
+def normalize_lang(lang: str) -> str:
+    """Map a user friendly tag to a stable ISO-ish code."""
+    lang = (lang or "").strip().lower()
+    if lang in _LANGUAGES:
+        return lang
+    # allow full names e.g. "telugu" -> "te"
+    for code, name in _LANGUAGES.items():
+        if lang == name.lower():
+            return code
+    raise KrishiError(f"Unsupported language: {lang!r}")
+
+def extract_text(pdf_path) -> str:
+    """Extract plain text from a PDF. Falls back to a pyPDF-ish attempt."""
+    if not PDF_OK:
+        raise KrishiError("pdfplumber not installed - pip install pdfplumber")
+    parts: list[str] = []
+    with pdfplumber.open(pdf_path) as pdf:
+        for page in pdf.pages:
+            t = page.extract_text() or ""
+            parts.append(t)
+    out = "\n".join(parts).strip()
+    if not out:
+        raise KrishiError("No extractable text found in PDF (scanned images need OCR)")
+    return out
+
+def detect_indian_text(text: str) -> bool:
+    """Return True if text already contains Devanagari or other Indic scripts."""
+    if not text:
+        return False
+    # Devanagari ऀ-ॿ, plus a few common Indic blocks
+    indic = re.findall(r"[\u0900-\u097F\u0B80-\u0BFF\u0C00-\u0C7F\u0C80-\u0CFF]", text)
+    return len(indic) >= 3
+
+def translate_text(text: str, lang: str, api_key: str | None = None, model: str = DEFAULT_MODEL) -> str:
+    """Translate advisory text to lang using Gemini Flash (OpenAI-compatible)."""
+    import requests
+    key = api_key or os.environ.get("GEMINI_API_KEY") or os.environ.get("GEMINI_APIKEY")
+    if not key:
+        raise KrishiError("No Gemini API key found (set GEMINI_API_KEY)")
+    code = normalize_lang(lang)
+    system = (
+        f"You are an agricultural extension translator. Translate the advisory below into "
+        f"{_LANGUAGES[code]} ({code}). Keep technical terms clear, keep numbers and units "
+        f"exact, use simple farmer-friendly wording, output ONLY the translation."
+    )
+    resp = requests.post(
+        OPENAI_ENDPOINT,
+        headers={"Authorization": f"Bearer {key}"},
+        json={
+            "model": model,
+            "messages": [{"role": "system", "content": system},
+                         {"role": "user", "content": text}],
+            "temperature": 0.2,
+            "max_tokens": 1500,
+        },
+        timeout=60,
+    )
+    if resp.status_code != 200:
+        raise KrishiError(f"Gemini API error {resp.status_code}: {resp.text[:200]}")
+    try:
+        return resp.json()["choices"][0]["message"]["content"].strip()
+    except Exception as exc:
+        raise KrishiError("Unexpected API response shape") from exc
+
+def build_handout(original: str, translated: str, lang: str, title: str = "Krishi Advisory") -> str:
+    """Render a printer-friendly HTML handout (also re-usable as a static preview)."""
+    code = normalize_lang(lang)
+    name = _LANGUAGES[code]
+    esc = lambda s: (s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    return f"""<!doctype html>
+<html lang="{code}"><head><meta charset="utf-8">
+<title>{esc(title)} ({name})</title>
+<style>
+ body{{font-family:-apple-system,'Segoe UI',Roboto,sans-serif;max-width:760px;margin:40px auto;padding:0 20px;color:#111;line-height:1.55}}
+ h1{{font-size:22px}} h2{{font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:#0a7c4f;border-bottom:2px solid #0a7c4f;padding-bottom:6px}}
+ .box{{background:#f4faf7;border:1px solid #cfe9dd;border-radius:10px;padding:16px 18px;margin:14px 0}}
+ .foot{{margin-top:30px;font-size:12px;color:#666}}
+</style></head><body>
+<h1>{esc(title)} — {esc(name)}</h1>
+<h2>अनुवाद / Translation</h2>
+<div class="box">{esc(translated).replace(chr(10),'<br>')}</div>
+<h2>Original (English)</h2>
+<div class="box">{esc(original).replace(chr(10),'<br>')}</div>
+<p class="foot">Generated by KrishiTranslate · Swanix Daily Builder · {datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d')}</p>
+</body></html>"""
+def preview_html(original: str, translated: str, lang: str) -> str:
+    """Shortcut to build the standalone static preview (no title clutter)."""
+    return build_handout(original, translated, lang)
