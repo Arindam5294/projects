@@ -9,7 +9,10 @@ One original tool a day. Built, tested, documented, published. Quality over quan
 
 | Date | Project | Pitch | Stack | Demo | Status |
 |---|---|---|---|---|---|
-| 2026-12-09 | [KrishiTranslate](projects/2026-12-09-krishi-translate) | Turn farmer advisories into Hindi / regional-language PDF handouts | Python · Streamlit · Gemini | [Live preview](https://arindam5294.github.io/projects/2026-12-09-krishi-translate/preview.html) | ✅ live |
+| 2026-12-09 | [KrishiTranslate](projects/2026-12-09-krishi-translate) | Farmer advisories → Hindi / regional-language PDF handouts | Python · Streamlit · Gemini | [Live preview](https://arindam5294.github.io/projects/2026-12-09-krishi-translate/preview.html) | ✅ live |
+
+![KrishiTranslate](projects/2026-12-09-krishi-translate/screenshot.png)
+
 | 2026-12-09 | _next build_ | — | — | — | — |
 
 ## Rotation themes
