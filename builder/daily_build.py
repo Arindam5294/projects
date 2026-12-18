@@ -35,7 +35,11 @@ PROJECTS = ROOT / "projects"
 IDEAS = ROOT / "ideas.md"
 README = ROOT / "README.md"
 GALLERY_END = "<!-- gallery:end -->"
-MODELS = ["openai/gpt-4.1", "openai/gpt-4o", "openai/gpt-4.1-mini"]
+# (endpoint, model) pairs, all free with the workflow's GITHUB_TOKEN (permission models: read)
+MODELS = [("https://models.github.ai/inference/chat/completions", "openai/gpt-4.1"),
+          ("https://models.github.ai/inference/chat/completions", "openai/gpt-4o"),
+          ("https://models.inference.ai.azure.com/chat/completions", "gpt-4o"),
+          ("https://models.github.ai/inference/chat/completions", "openai/gpt-4.1-mini")]
 IDEA_RE = re.compile(r"^- \[ \] `([a-z0-9-]+)` — \*\*(.+?)\*\* — (.+)$")
 
 SYSTEM = (
@@ -51,9 +55,14 @@ SYSTEM = (
 # ----------------------------------------------------------------------------- AI (free tiers)
 def _post(url: str, body: dict, headers: dict, timeout: int = 240) -> dict:
     req = urllib.request.Request(url, json.dumps(body).encode(), method="POST",
-                                 headers={"Content-Type": "application/json", **headers})
+                                 headers={"Content-Type": "application/json", "Accept": "application/json",
+                                          "User-Agent": "swanix-daily-builder", **headers})
     with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.loads(r.read())
+        raw = r.read()
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        raise RuntimeError(f"non-JSON reply ({len(raw)} bytes): {raw[:120]!r}")
 
 
 def ask(prompt: str, max_tokens: int = 4000) -> str:
@@ -61,10 +70,10 @@ def ask(prompt: str, max_tokens: int = 4000) -> str:
     errors = []
     tok = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_MODELS_TOKEN")
     hdr = {"Authorization": f"Bearer {tok}"} if tok else {}
-    for model in MODELS:
+    for url, model in MODELS:
         for attempt in range(2):
             try:
-                d = _post("https://models.github.ai/inference/chat/completions",
+                d = _post(url,
                           {"model": model, "temperature": 0.3, "max_tokens": max_tokens,
                            "messages": [{"role": "system", "content": SYSTEM},
                                         {"role": "user", "content": prompt}]}, hdr)
@@ -78,8 +87,8 @@ def ask(prompt: str, max_tokens: int = 4000) -> str:
                 if e.code == 429 and attempt == 0:
                     time.sleep(30); continue
                 break
-            except Exception as e:  # network hiccup
-                errors.append(f"{model}: {type(e).__name__}"); break
+            except Exception as e:  # network hiccup / odd reply
+                errors.append(f"{model}: {type(e).__name__} {str(e)[:160]}"); break
     key = os.environ.get("GEMINI_API_KEY")
     if key:
         for model in ("gemini-2.5-flash", "gemini-2.0-flash"):
