@@ -1,0 +1,42 @@
+$ python sinchai.py plan --crop wheat --sown 2026-11-20 --soil loam --method sprinkler --et0 3.5 --area-acre 1 --pump-lps 4
+SinchaiPlan · wheat (गेहूँ) sown 2026-11-20 · soil loam · sprinkler (75% efficient) · 1.00 acre
+weather: constant ET0 3.5 mm/day
+
+(showing irrigation and critical-stage days; add --all for every day)
+date       day stage        ET0   Kc  ETc rain      Dr/RAW  action
+------------------------------------------------------------------
+2026-12-11  21 development  3.5 0.50  1.8    0    26/58     [crown root initiation] IRRIGATE 26 mm net / 34 mm gross (138 kL), pump 9.6 h
+2027-01-01  42 mid-season   3.5 1.15  4.0    0    64/99     [tillering] IRRIGATE 64 mm net / 86 mm gross (346 kL), pump 24.1 h
+2027-01-22  63 mid-season   3.5 1.15  4.0    0    84/99     [jointing] IRRIGATE 84 mm net / 113 mm gross (456 kL), pump 31.7 h
+2027-02-12  84 mid-season   3.5 1.15  4.0    0    84/99     [flowering] IRRIGATE 84 mm net / 113 mm gross (456 kL), pump 31.7 h
+2027-03-05 105 late         3.5 0.70  2.5    0    72/99     [milk] IRRIGATE 72 mm net / 96 mm gross (388 kL), pump 26.9 h
+
+5 irrigation(s) over 120 days · crop water use 353.7 mm · water to apply 441.0 mm = 1785 kL · pump 123.9 h
+next irrigation: 2026-12-11
+moisture-critical stages in window: 2026-12-11 crown root initiation; 2027-01-01 tillering; 2027-01-22 jointing; 2027-02-12 flowering; 2027-03-05 milk
+
+$ python sinchai.py plan --crop wheat --sown 2026-11-18 --soil loam --method furrow --lat 20.30 --lon 85.82 --pump-lps 5 --depletion 35   # live forecast, run 2026-12-18
+SinchaiPlan · wheat (गेहूँ) sown 2026-11-18 · soil loam · furrow (65% efficient) · 1.00 acre
+weather: Open-Meteo forecast at 20.3, 85.82 (FAO-56 ET0 computed locally)
+
+date       day stage        ET0   Kc  ETc rain      Dr/RAW  action
+------------------------------------------------------------------
+2026-12-18  30 development  2.5 0.81  2.1    1    37/77     
+2026-12-19  31 development  3.1 0.84  2.6    0    40/80     
+2026-12-20  32 development  2.8 0.88  2.4    0    42/82     
+2026-12-21  33 development  2.8 0.91  2.5    0    45/84     
+2026-12-22  34 development  2.2 0.95  2.1    0    47/86     
+2026-12-23  35 development  2.3 0.98  2.2    0    49/88     
+2026-12-24  36 development  2.4 1.01  2.4    0    51/90     
+2026-12-25  37 development  2.3 1.05  2.5    0    54/92     
+2026-12-26  38 development  2.7 1.08  3.0    0    57/95     
+2026-12-27  39 development  2.2 1.12  2.4    0    59/97     
+2026-12-28  40 mid-season   2.5 1.15  2.8    0    62/99     
+2026-12-29  41 mid-season   3.1 1.15  3.5    0    66/99     
+2026-12-30  42 mid-season   3.3 1.15  3.8    0    69/99     [tillering] IRRIGATE 69 mm net / 107 mm gross (431 kL), pump 24.0 h
+2026-12-31  43 mid-season   3.5 1.15  4.0    0     4/99     
+2027-01-01  44 mid-season   3.7 1.15  4.2    0     8/99     
+
+1 irrigation(s) over 15 days · crop water use 42.6 mm · water to apply 106.6 mm = 431 kL · pump 24.0 h
+next irrigation: 2026-12-30
+moisture-critical stages in window: 2026-12-30 tillering

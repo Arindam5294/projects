@@ -1,0 +1,68 @@
+name: Daily agri build (one original agriculture tool a day)
+
+on:
+  schedule:
+    - cron: "30 0 * * *"        # 00:30 UTC = 06:00 IST, every day
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Build and test only; upload as artifact, commit nothing"
+        type: boolean
+        default: false
+      idea:
+        description: "Idea slug from ideas.md (optional; default = next in queue)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write   # commit the new project
+  models: read      # free GitHub Models via GITHUB_TOKEN (no API key / secret needed)
+
+concurrency:
+  group: daily-agri-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install test runner
+        run: pip install -q pytest
+      - name: Build today's tool (quality-gated)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}   # optional fallback; empty if not set
+          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+          IDEA: ${{ inputs.idea }}
+        run: |
+          ARGS=()
+          [ -n "$DRY_RUN" ] && ARGS+=(--dry-run)
+          [ -n "$IDEA" ] && ARGS+=(--idea "$IDEA")
+          python builder/daily_build.py "${ARGS[@]}"
+      - name: Upload dry-run build
+        if: ${{ always() && inputs.dry_run }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: dry-run-build
+          path: out/
+          if-no-files-found: ignore
+      - name: Commit and push (also records failed ideas)
+        if: ${{ always() && !inputs.dry_run }}
+        run: |
+          git config user.name "Swanix Brain"
+          git config user.email "brain@swanix.dev"
+          git add -A projects README.md ideas.md
+          if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
+          MSG="$RUNNER_TEMP/build_msg.txt"
+          [ -f "$MSG" ] || echo "Daily agri build: record failed ideas" > "$MSG"
+          git commit -q -F "$MSG"
+          for i in 1 2 3; do
+            git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0
+            sleep 5
+          done
+          exit 1

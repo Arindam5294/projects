@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SinchaiPlan — when to irrigate, how much, how long to run the pump</title>
+<meta name="description" content="FAO-56 irrigation scheduler for Indian crops. Free 16-day forecast, crop Kc curves, critical stages, pump hours.">
+<style>
+:root{--bg:#f5f5f7;--card:#fff;--ink:#1d1d1f;--mute:#6e6e73;--line:#e5e5ea;--accent:#0a7d4f;--accent2:#e8f5ee;--warn:#b25000;--warn2:#fff4e5}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",Roboto,"Noto Sans Devanagari",sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+header{max-width:1080px;margin:0 auto;padding:56px 24px 24px}
+.eyebrow{font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+h1{font-size:clamp(34px,5vw,56px);line-height:1.04;letter-spacing:-.025em;margin:10px 0 14px;font-weight:700}
+.lede{font-size:19px;color:var(--mute);max-width:720px;line-height:1.5;margin:0}
+main{max-width:1080px;margin:0 auto;padding:8px 24px 64px;display:grid;grid-template-columns:340px 1fr;gap:20px}
+@media(max-width:860px){main{grid-template-columns:1fr}}
+.card{background:var(--card);border-radius:20px;padding:22px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.04)}
+label{display:block;font-size:12px;font-weight:600;color:var(--mute);margin:14px 0 6px;letter-spacing:.02em}
+input,select{width:100%;font:inherit;font-size:15px;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:#fbfbfd;color:var(--ink)}
+input:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent2)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seg{display:flex;background:#ececf0;border-radius:12px;padding:3px;margin-top:6px}
+.seg button{flex:1;border:0;background:transparent;font:inherit;font-size:14px;padding:8px;border-radius:9px;cursor:pointer;color:var(--mute)}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12);font-weight:600}
+.go{margin-top:18px;width:100%;border:0;background:var(--accent);color:#fff;font:inherit;font-weight:600;font-size:16px;padding:13px;border-radius:14px;cursor:pointer}
+.go:hover{filter:brightness(1.08)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,1fr)}}
+.stat{background:var(--card);border-radius:18px;padding:16px 18px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.stat b{display:block;font-size:26px;letter-spacing:-.02em}
+.stat span{font-size:12px;color:var(--mute)}
+.next{background:linear-gradient(135deg,#0a7d4f,#13a06a);color:#fff}
+.next span{color:rgba(255,255,255,.8)}
+table{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
+th{text-align:left;font-size:11px;color:var(--mute);font-weight:600;text-transform:uppercase;letter-spacing:.05em;padding:8px 6px;border-bottom:1px solid var(--line)}
+td{padding:9px 6px;border-bottom:1px solid #f2f2f5;white-space:nowrap}
+tr.irr td{background:var(--accent2)}
+.pill{display:inline-block;font-size:11.5px;padding:3px 8px;border-radius:999px;background:var(--warn2);color:var(--warn);font-weight:600}
+.pill.g{background:var(--accent);color:#fff}
+.bar{height:6px;border-radius:3px;background:#eee;position:relative;min-width:60px}
+.bar i{position:absolute;inset:0 auto 0 0;border-radius:3px;background:#7cc6a2}
+.bar i.hot{background:#f0a35e}
+.note{font-size:12.5px;color:var(--mute);line-height:1.5;margin-top:14px}
+.err{color:#c0392b;font-size:14px;margin-top:10px}
+footer{max-width:1080px;margin:0 auto;padding:0 24px 48px;color:var(--mute);font-size:12.5px}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">SinchaiPlan · सिंचाई योजना</div>
+  <h1>When to irrigate.<br>How much. How long to run the pump.</h1>
+  <p class="lede">FAO-56 Penman–Monteith water balance for 12 Indian crops, with moisture-critical stages flagged and a free 16-day forecast for your exact field. No sign-up, no API key.</p>
+</header>
+<main>
+  <form class="card" id="f">
+    <label>Crop</label><select id="crop"></select>
+    <label>Sowing / transplanting date</label><input type="date" id="sown">
+    <div class="row">
+      <div><label>Soil</label><select id="soil"></select></div>
+      <div><label>Method</label><select id="method"></select></div>
+    </div>
+    <div class="row">
+      <div><label>Area (acre)</label><input type="number" id="area" value="1" min="0.05" step="0.05"></div>
+      <div><label>Pump (litre/s)</label><input type="number" id="pump" value="5" min="0.1" step="0.1"></div>
+    </div>
+    <label>Weather</label>
+    <div class="seg"><button type="button" id="mF" class="on">16-day forecast</button><button type="button" id="mC">Whole season</button></div>
+    <div id="fcBox" class="row">
+      <div><label>Latitude</label><input type="number" id="lat" value="20.30" step="0.01"></div>
+      <div><label>Longitude</label><input type="number" id="lon" value="85.82" step="0.01"></div>
+    </div>
+    <div id="cBox" style="display:none"><label>Average ET0 (mm/day)</label><input type="number" id="et0" value="3.5" step="0.1"></div>
+    <label>Soil dryness today (mm depleted, 0 = just irrigated)</label><input type="number" id="dep" value="35" min="0" step="1">
+    <button class="go" type="submit">Make my irrigation plan</button>
+    <div class="err" id="err"></div>
+  </form>
+  <section>
+    <div class="stats" id="stats"></div>
+    <div class="card"><table id="t"></table>
+      <p class="note">Irrigate when the root zone has used its readily available water (RAW = p × TAW), or at a moisture-critical stage once 30% of RAW is used. Gross depth = net ÷ method efficiency. Kc, stage lengths and critical stages follow FAO-56 and common Indian package-of-practices; confirm with your local KVK.</p>
+    </div>
+  </section>
+</main>
+<footer>Open source · MIT · <a href="https://github.com/Arindam5294/projects">Swanix daily builder</a> · Weather: <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0)</footer>
+<script src="sinchai.js"></script>
+<script>
+const S = window.Sinchai, $ = id => document.getElementById(id);
+S.CROPS.forEach(c => $("crop").add(new Option(`${c.name[0].toUpperCase() + c.name.slice(1)} · ${c.hindi} (${c.season} d)`, c.name)));
+Object.entries(S.SOILS).forEach(([k, v]) => $("soil").add(new Option(k.replace("_", " "), k)));
+Object.entries(S.METHODS).forEach(([k, v]) => $("method").add(new Option(`${k} · ${Math.round(v * 100)}%`, k)));
+$("soil").value = "loam"; $("method").value = "furrow";
+const today = new Date().toISOString().slice(0, 10); $("sown").value = S.addDays(today, -30);
+let mode = "F";
+$("mF").onclick = () => { mode = "F"; $("mF").classList.add("on"); $("mC").classList.remove("on"); $("fcBox").style.display = ""; $("cBox").style.display = "none"; };
+$("mC").onclick = () => { mode = "C"; $("mC").classList.add("on"); $("mF").classList.remove("on"); $("fcBox").style.display = "none"; $("cBox").style.display = ""; };
+const f1 = x => (Math.round(x * 10) / 10).toFixed(1), kL = l => Math.round(l / 1000).toLocaleString("en-IN");
+$("f").onsubmit = async e => {
+  e.preventDefault(); $("err").textContent = "";
+  const crop = S.CROPS.find(c => c.name === $("crop").value), sown = $("sown").value, areaM2 = +$("area").value * S.ACRE_M2, pumpLps = +$("pump").value;
+  try {
+    let start, et0s, rains = [];
+    if (mode === "F") {
+      $("err").textContent = "Fetching forecast…";
+      const fc = await S.forecast(+$("lat").value, +$("lon").value); start = fc.dates[0]; et0s = fc.et0s; rains = fc.rains; $("err").textContent = "";
+    } else { start = sown; et0s = Array(crop.season).fill(+$("et0").value); }
+    const rows = S.schedule({ crop, sown, start, et0s, rains, soil: $("soil").value, method: $("method").value, areaM2, pumpLps, depletion: +$("dep").value });
+    if (!rows.length) { $("err").textContent = "No crop days in this window — check the sowing date."; return; }
+    const irr = rows.filter(r => r.irrigate), nxt = irr[0];
+    $("stats").innerHTML = `
+      <div class="stat next"><b>${nxt ? new Date(nxt.date).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "None"}</b><span>next irrigation</span></div>
+      <div class="stat"><b>${irr.length}</b><span>irrigations in ${rows.length} days</span></div>
+      <div class="stat"><b>${kL(irr.reduce((a, r) => a + r.litres, 0))} kL</b><span>water to apply</span></div>
+      <div class="stat"><b>${f1(irr.reduce((a, r) => a + (r.pumpH || 0), 0))} h</b><span>pump running time</span></div>`;
+    const show = rows.length <= 40 ? rows : rows.filter(r => r.irrigate || r.critical);
+    $("t").innerHTML = `<tr><th>Date</th><th>Day</th><th>Stage</th><th>ET₀</th><th>Kc</th><th>ETc</th><th>Rain</th><th>Soil used / RAW</th><th>Action</th></tr>` +
+      show.map(r => `<tr class="${r.irrigate ? "irr" : ""}"><td>${new Date(r.date).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</td><td>${r.day}</td><td>${r.stage}</td>
+      <td>${f1(r.et0)}</td><td>${r.kc.toFixed(2)}</td><td>${f1(r.etc)}</td><td>${r.rain ? f1(r.rain) : "–"}</td>
+      <td><div class="bar"><i class="${r.dr / r.raw > .8 ? "hot" : ""}" style="width:${Math.min(100, r.dr / r.raw * 100)}%"></i></div><small>${Math.round(r.dr)}/${Math.round(r.raw)} mm</small></td>
+      <td>${r.critical ? `<span class="pill">${r.critical}</span> ` : ""}${r.irrigate ? `<span class="pill g">Irrigate ${Math.round(r.gross)} mm · ${kL(r.litres)} kL · ${f1(r.pumpH || 0)} h</span>` : ""}</td></tr>`).join("");
+  } catch (x) { $("err").textContent = "Could not make the plan: " + x.message; }
+};
+$("f").requestSubmit();
+</script>
+</body>
+</html>

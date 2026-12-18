@@ -1,5 +1,11 @@
 # Daily Builder skill (standing job)
 
+> **Automated since 2026-12-18.** Daily focus: **agriculture**. `.github/workflows/daily-agri-build.yml`
+> runs every day at 06:00 IST, takes the next idea from the queue in `ideas.md`, builds it with
+> `builder/daily_build.py` (free GitHub Models via the workflow token; Gemini only if a key exists),
+> and commits it only if the quality gate passes. Before this, the job only ran when Swanix typed
+> "build today" in chat, which is why it stopped after 2026-12-09. Keep the queue in `ideas.md` stocked.
+
 **Repeats every day at 10:00 IST when triggered** (no persistent scheduler on this platform; " runs when Swanix says "build today").
 
 ## Setup (done)
