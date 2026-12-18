@@ -19,7 +19,7 @@ One original tool a day. Built, tested, documented, published. Quality over quan
 
 ## How the daily build runs
 - **Every day at 06:00 IST** GitHub Actions runs [`daily-agri-build.yml`](.github/workflows/daily-agri-build.yml), which runs [`builder/daily_build.py`](builder/daily_build.py).
-- It takes the next idea from the agriculture queue in [`ideas.md`](ideas.md) and builds a stdlib-only Python tool with tests, a README and a demo. It uses free AI only: GitHub Models through the workflow's own token, with no extra secrets.
+- It takes the next idea from the agriculture queue in [`ideas.md`](ideas.md) and builds a stdlib-only Python tool with tests, a README and a demo. It uses free AI only: GitHub Models through the workflow's own token, then free Gemini, Groq or OpenRouter tiers if their key is saved as a secret in this repo.
 - **Quality gate:** tests pass (6 or more), `--help` and an offline demo run, stdlib-only imports, no secrets. A failed build gets up to 2 AI repair rounds. Nothing is published unless every check passes.
 - One project a day. If today's folder already exists, the run does nothing. To refill the queue, add lines to `ideas.md`.
 

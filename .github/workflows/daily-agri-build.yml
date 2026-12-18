@@ -36,7 +36,10 @@ jobs:
       - name: Build today's tool (quality-gated)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}   # optional fallback; empty if not set
+          # free-tier fallbacks, used only if the secret exists in THIS repo (empty otherwise)
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
           IDEA: ${{ inputs.idea }}
         run: |

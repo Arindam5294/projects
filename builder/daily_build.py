@@ -53,6 +53,10 @@ SYSTEM = (
 
 
 # ----------------------------------------------------------------------------- AI (free tiers)
+class AIUnavailable(RuntimeError):
+    """No free model answered at all: an infrastructure problem, not the idea's fault."""
+
+
 def _post(url: str, body: dict, headers: dict, timeout: int = 240) -> dict:
     req = urllib.request.Request(url, json.dumps(body).encode(), method="POST",
                                  headers={"Content-Type": "application/json", "Accept": "application/json",
@@ -89,6 +93,24 @@ def ask(prompt: str, max_tokens: int = 4000) -> str:
                 break
             except Exception as e:  # network hiccup / odd reply
                 errors.append(f"{model}: {type(e).__name__} {str(e)[:160]}"); break
+    for env, url, model in (("GROQ_API_KEY", "https://api.groq.com/openai/v1/chat/completions",
+                             "llama-3.3-70b-versatile"),
+                            ("OPENROUTER_API_KEY", "https://openrouter.ai/api/v1/chat/completions",
+                             "deepseek/deepseek-chat-v3-0324:free")):
+        if not os.environ.get(env):
+            continue
+        try:
+            d = _post(url, {"model": model, "temperature": 0.3, "max_tokens": 8000,
+                            "messages": [{"role": "system", "content": SYSTEM},
+                                         {"role": "user", "content": prompt}]},
+                      {"Authorization": f"Bearer {os.environ[env]}"})
+            ch = d["choices"][0]
+            if ch.get("finish_reason") != "length":
+                print(f"  ai: {model}", flush=True)
+                return ch["message"]["content"]
+            errors.append(f"{model}: truncated")
+        except Exception as e:
+            errors.append(f"{model}: {type(e).__name__}")
     key = os.environ.get("GEMINI_API_KEY")
     if key:
         for model in ("gemini-2.5-flash", "gemini-2.0-flash"):
@@ -96,7 +118,7 @@ def ask(prompt: str, max_tokens: int = 4000) -> str:
                 d = _post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
                           {"systemInstruction": {"parts": [{"text": SYSTEM}]},
                            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-                           "generationConfig": {"maxOutputTokens": 8000, "temperature": 0.3}},
+                           "generationConfig": {"maxOutputTokens": 16000, "temperature": 0.3}},
                           {"x-goog-api-key": key})
                 c = d["candidates"][0]
                 if c.get("finishReason") == "MAX_TOKENS":
@@ -105,7 +127,7 @@ def ask(prompt: str, max_tokens: int = 4000) -> str:
                 return "".join(p.get("text", "") for p in c["content"]["parts"] if not p.get("thought"))
             except Exception as e:
                 errors.append(f"{model}: {type(e).__name__}")
-    raise RuntimeError("no free AI model answered: " + "; ".join(errors))
+    raise AIUnavailable("no free AI model answered: " + "; ".join(errors))
 
 
 def fence(text: str, label: str | None = None) -> str:
@@ -333,6 +355,11 @@ def main() -> int:
         tmp = Path(tempfile.mkdtemp(prefix="build-"))
         try:
             info = build(slug, title, spec, day, tmp)
+        except AIUnavailable as e:
+            print(f"::error::AI unavailable, nothing built and no idea marked failed. {str(e)[:600]}")
+            print("::error::Fix: add a free GEMINI_API_KEY (or GROQ_API_KEY / OPENROUTER_API_KEY) secret to "
+                  "this repo under Settings > Secrets and variables > Actions; the next run uses it.")
+            return 1
         except Exception as e:
             print(f"::warning::{slug} not shipped: {str(e)[:500]}")
             if not a.dry_run:
